@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Search, GitBranch, CheckCircle, XCircle, RefreshCw, Copy, Send } from 'lucide-react'
 import { flowsApi } from '@/lib/api'
 
@@ -24,8 +24,13 @@ interface Flow {
 }
 
 export default function FlowsPage() {
+  const router = useRouter()
+  const pathname = usePathname()
+  const currentPath = pathname || '/flows'
   const searchParams = useSearchParams()
   const projectId = searchParams?.get('project_id') || undefined
+  const ownerUserId = searchParams?.get('owner_user_id') || undefined
+  const [ownerFilterInput, setOwnerFilterInput] = useState(ownerUserId || '')
 
   const [flows, setFlows] = useState<Flow[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,16 +46,23 @@ export default function FlowsPage() {
   useEffect(() => {
     loadFlows()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId])
+  }, [projectId, ownerUserId])
+
+  useEffect(() => {
+    setOwnerFilterInput(ownerUserId || '')
+  }, [ownerUserId])
 
   const loadFlows = async () => {
     setLoading(true)
     setErrorMessage(null)
     try {
-      const response = await flowsApi.listLangflow(projectId ? { project_id: projectId } : undefined)
+      const response = await flowsApi.list({
+        project_id: projectId,
+        owner_user_id: ownerUserId,
+      })
       setFlows(Array.isArray(response.data) ? response.data : [])
     } catch (error) {
-      console.error('Failed to load Langflow flows:', error)
+      console.error('Failed to load flows:', error)
       setFlows([])
       setErrorMessage('플로우 목록을 불러오지 못했습니다.')
     } finally {
@@ -157,13 +169,26 @@ export default function FlowsPage() {
     })
   }, [flows, searchTerm, kindFilter])
 
+  const applyOwnerFilter = () => {
+    const params = new URLSearchParams(searchParams?.toString() || '')
+    const value = ownerFilterInput.trim()
+    if (value) {
+      params.set('owner_user_id', value)
+    } else {
+      params.delete('owner_user_id')
+    }
+    const query = params.toString()
+    router.replace(query ? `${currentPath}?${query}` : currentPath)
+  }
+
   return (
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <h1 className="text-3xl font-bold">플로우 (Langflow)</h1>
+          <h1 className="text-3xl font-bold">플로우</h1>
           <p className="mt-1 text-muted-foreground">
-            {projectId ? `선택된 프로젝트(${projectId}) 기준 플로우` : 'Langflow 전체 플로우'}
+            {projectId ? `선택된 프로젝트(${projectId}) 기준 플로우` : '내부 DB 플로우 목록'}
+            {ownerUserId ? ` / 소유자(${ownerUserId})` : ''}
           </p>
         </div>
       </div>
@@ -181,7 +206,7 @@ export default function FlowsPage() {
           className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${refreshingLive ? 'animate-spin' : ''}`} />
-          {refreshingLive ? '실시간 조회 중...' : '실시간 조회 갱신'}
+          {refreshingLive ? '조회 중...' : '목록 새로고침'}
         </button>
         <button
           onClick={handleSync}
@@ -223,6 +248,34 @@ export default function FlowsPage() {
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full rounded-lg border py-2 pl-10 pr-4"
         />
+      </div>
+
+      <div className="flex max-w-3xl items-center gap-2">
+        <input
+          type="text"
+          value={ownerFilterInput}
+          onChange={(e) => setOwnerFilterInput(e.target.value)}
+          placeholder="소유자 ID/이메일 필터"
+          className="w-full rounded-lg border px-3 py-2 text-sm"
+        />
+        <button
+          onClick={applyOwnerFilter}
+          className="rounded-lg border px-3 py-2 text-sm hover:bg-muted"
+        >
+          적용
+        </button>
+        <button
+          onClick={() => {
+            setOwnerFilterInput('')
+            const params = new URLSearchParams(searchParams?.toString() || '')
+            params.delete('owner_user_id')
+            const query = params.toString()
+            router.replace(query ? `${currentPath}?${query}` : currentPath)
+          }}
+          className="rounded-lg border px-3 py-2 text-sm hover:bg-muted"
+        >
+          해제
+        </button>
       </div>
 
       {loading ? (

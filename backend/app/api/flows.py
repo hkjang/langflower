@@ -123,6 +123,44 @@ async def _find_langflow_db_path(db: AsyncSession, organization_id: str) -> str:
     raise HTTPException(status_code=500, detail="Langflow database not found")
 
 
+async def _get_project_in_org(
+    db: AsyncSession,
+    organization_id: str,
+    project_id: str,
+) -> ProjectModel:
+    project_result = await db.execute(
+        select(ProjectModel).where(
+            ProjectModel.id == project_id,
+            ProjectModel.organization_id == organization_id,
+            ProjectModel.is_deleted == False,  # noqa: E712
+        )
+    )
+    project = project_result.scalar_one_or_none()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found in organization")
+    return project
+
+
+async def _get_flow_in_org(
+    db: AsyncSession,
+    organization_id: str,
+    flow_id: str,
+) -> FlowModel:
+    result = await db.execute(
+        select(FlowModel)
+        .join(ProjectModel, ProjectModel.id == FlowModel.project_id)
+        .where(
+            FlowModel.id == flow_id,
+            ProjectModel.organization_id == organization_id,
+            ProjectModel.is_deleted == False,  # noqa: E712
+        )
+    )
+    flow = result.scalar_one_or_none()
+    if flow is None:
+        raise HTTPException(status_code=404, detail="Flow not found")
+    return flow
+
+
 async def _enrich_internal_flows(db: AsyncSession, flows: list[FlowModel]) -> list[FlowModel]:
     if not flows:
         return flows
@@ -448,7 +486,14 @@ async def list_flows(
     current_user: User = Depends(require_viewer)
 ):
     """List all flows"""
-    query = select(FlowModel)
+    query = (
+        select(FlowModel)
+        .join(ProjectModel, ProjectModel.id == FlowModel.project_id)
+        .where(
+            ProjectModel.organization_id == current_user.organization_id,
+            ProjectModel.is_deleted == False,  # noqa: E712
+        )
+    )
 
     if project_id:
         query = query.where(FlowModel.project_id == project_id)
@@ -471,6 +516,7 @@ async def create_flow(
     current_user: User = Depends(require_editor)
 ):
     """Create a new flow"""
+    await _get_project_in_org(db, current_user.organization_id, flow.project_id)
     owner_user_id = current_user.id
     if flow.owner_user_id:
         owner_user = await _resolve_org_user(db, current_user, flow.owner_user_id, "owner user")
@@ -508,10 +554,7 @@ async def get_flow(
     current_user: User = Depends(require_viewer)
 ):
     """Get a flow by ID"""
-    result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = result.scalar_one_or_none()
-    if not flow:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    flow = await _get_flow_in_org(db, current_user.organization_id, flow_id)
     await _enrich_internal_flows(db, [flow])
     return flow
 
@@ -524,6 +567,12 @@ async def duplicate_flow(
     current_user: User = Depends(require_editor)
 ):
     """Duplicate a flow in Langflow DB and mirror it into internal DB."""
+    try:
+        await _get_flow_in_org(db, current_user.organization_id, flow_id)
+    except HTTPException:
+        # If not found internally, keep legacy behavior (duplicate directly from Langflow DB).
+        pass
+
     db_path = await _find_langflow_db_path(db, current_user.organization_id)
 
     try:
@@ -680,10 +729,7 @@ async def list_flow_accesses(
     current_user: User = Depends(require_viewer)
 ):
     """List users who can access this flow."""
-    flow_result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = flow_result.scalar_one_or_none()
-    if flow is None:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     result = await db.execute(
         select(FlowAccessModel)
@@ -700,10 +746,7 @@ async def list_flow_handoffs(
     current_user: User = Depends(require_viewer)
 ):
     """List handoff records for this flow."""
-    flow_result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = flow_result.scalar_one_or_none()
-    if flow is None:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     result = await db.execute(
         select(FlowHandoffModel)
@@ -721,10 +764,7 @@ async def handoff_flow(
     current_user: User = Depends(require_editor)
 ):
     """Deliver a flow to another user and grant access."""
-    flow_result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = flow_result.scalar_one_or_none()
-    if flow is None:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    flow = await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     to_user = await _resolve_org_user(db, current_user, handoff_request.to_user_id, "to user")
     access_level = _validate_access_level(handoff_request.access_level, "editor")
@@ -765,10 +805,7 @@ async def update_flow(
     current_user: User = Depends(require_editor)
 ):
     """Update a flow"""
-    result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = result.scalar_one_or_none()
-    if not flow:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    flow = await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     update_data = flow_update.model_dump(exclude_unset=True)
     owner_ref = update_data.get("owner_user_id")
@@ -801,10 +838,7 @@ async def delete_flow(
     current_user: User = Depends(require_admin)
 ):
     """Delete a flow"""
-    result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = result.scalar_one_or_none()
-    if not flow:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    flow = await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     await db.delete(flow)
     await db.commit()
@@ -819,10 +853,7 @@ async def validate_flow(
     current_user: User = Depends(require_editor)
 ):
     """Validate a flow"""
-    result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = result.scalar_one_or_none()
-    if not flow:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    flow = await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     errors = []
     warnings = []
@@ -851,10 +882,7 @@ async def export_flow(
     current_user: User = Depends(require_viewer)
 ):
     """Export a flow as JSON"""
-    result = await db.execute(select(FlowModel).where(FlowModel.id == flow_id))
-    flow = result.scalar_one_or_none()
-    if not flow:
-        raise HTTPException(status_code=404, detail="Flow not found")
+    flow = await _get_flow_in_org(db, current_user.organization_id, flow_id)
 
     return {
         "flow": flow,
@@ -873,6 +901,7 @@ async def import_flow(
     current_user: User = Depends(require_editor)
 ):
     """Import a flow from JSON"""
+    await _get_project_in_org(db, current_user.organization_id, project_id)
     db_flow = FlowModel(
         id=str(uuid.uuid4()),
         project_id=project_id,

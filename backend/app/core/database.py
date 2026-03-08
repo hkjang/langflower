@@ -37,3 +37,28 @@ async def init_db():
             await conn.execute(text("ALTER TABLE flows ADD COLUMN flow_kind VARCHAR(20) NOT NULL DEFAULT 'real'"))
         if "owner_user_id" not in flow_column_names:
             await conn.execute(text("ALTER TABLE flows ADD COLUMN owner_user_id VARCHAR(36)"))
+
+        # Backfill missing flow owners using owner access entries when available.
+        missing_owner_flows = await conn.execute(
+            text("SELECT id FROM flows WHERE owner_user_id IS NULL")
+        )
+        for row in missing_owner_flows.fetchall():
+            flow_id = row[0]
+            owner_access = await conn.execute(
+                text(
+                    """
+                    SELECT user_id
+                    FROM flow_accesses
+                    WHERE flow_id = :flow_id AND access_level = 'owner'
+                    ORDER BY created_at ASC
+                    LIMIT 1
+                    """
+                ),
+                {"flow_id": flow_id},
+            )
+            owner_row = owner_access.fetchone()
+            if owner_row and owner_row[0]:
+                await conn.execute(
+                    text("UPDATE flows SET owner_user_id = :owner_user_id WHERE id = :flow_id"),
+                    {"owner_user_id": owner_row[0], "flow_id": flow_id},
+                )
