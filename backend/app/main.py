@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.database import init_db
-from app.api import projects, flows, versions, deployments, execution, api_keys, langflow_api_keys, langflow_users, langflow_ops, sessions, secrets, auth, organizations, workspaces, audit_logs, tests, approvals, cost, users, system
+from app.api import projects, flows, versions, deployments, execution, api_keys, langflow_api_keys, langflow_users, langflow_ops, langflow_mcp, sessions, secrets, auth, organizations, workspaces, audit_logs, tests, approvals, cost, users, system
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -72,6 +72,7 @@ app.include_router(api_keys.router, prefix=settings.API_V1_PREFIX + "/keys", tag
 app.include_router(langflow_api_keys.router, prefix=settings.API_V1_PREFIX + "/langflow/keys", tags=["langflow-api-keys"])
 app.include_router(langflow_users.router, prefix=settings.API_V1_PREFIX + "/langflow/users", tags=["langflow-users"])
 app.include_router(langflow_ops.router, prefix=settings.API_V1_PREFIX + "/langflow", tags=["langflow-ops"])
+app.include_router(langflow_mcp.router, prefix=settings.API_V1_PREFIX + "/langflow", tags=["langflow-mcp"])
 app.include_router(sessions.router, prefix=settings.API_V1_PREFIX + "/sessions", tags=["sessions"])
 app.include_router(secrets.router, prefix=settings.API_V1_PREFIX + "/secrets", tags=["secrets"])
 app.include_router(organizations.router, prefix=settings.API_V1_PREFIX + "/organizations", tags=["organizations"])

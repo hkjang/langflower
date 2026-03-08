@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { Copy, ExternalLink, Play, RefreshCw, Send, Sparkles } from 'lucide-react'
 import { langflowOpsApi } from '@/lib/api'
 
@@ -341,6 +342,9 @@ export default function LangflowControlPage() {
           <p className="mt-1 text-muted-foreground">Endpoint explorer, live API tester, and one-click sync operations.</p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/langflow-mcp" className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted">
+            Open MCP Manager
+          </Link>
           <button
             onClick={() => void loadDocsStatus()}
             disabled={statusLoading}
