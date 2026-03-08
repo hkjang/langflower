@@ -75,6 +75,7 @@ export default function RootLayout({
     { href: '/flows', label: '플로우', icon: GitBranch, roles: ['owner', 'admin', 'editor', 'viewer'] },
     { href: '/deployments', label: '배포', icon: Rocket, roles: ['owner', 'admin', 'editor', 'viewer'] },
     { href: '/tests', label: '테스트', icon: FlaskConical, roles: ['owner', 'admin', 'editor'] },
+    { href: '/embed-lab', label: 'Embed Lab', icon: FlaskConical, roles: ['owner', 'admin', 'editor', 'viewer'] },
     { href: '/cost', label: '분석', icon: BarChart3, roles: ['owner', 'admin', 'viewer'] },
     { href: '/approvals', label: '승인', icon: CheckSquare, roles: ['owner', 'admin', 'editor'] },
     { href: '/sessions', label: '세션', icon: History, roles: ['owner', 'admin', 'editor', 'viewer'] },
