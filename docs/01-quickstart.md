@@ -1,15 +1,17 @@
-# 빠른 시작
+# Quickstart
 
-## 1. 필수 준비물
+This guide covers the fastest way to run Langflower locally and in Docker.
+
+## 1. Prerequisites
 
 - Python 3.11+
 - Node.js 20+
 - npm 10+
-- (선택) Docker + Docker Compose
+- Optional: Docker + Docker Compose
 
-## 2. 로컬 수동 실행 (권장)
+## 2. Local Run (Recommended for Development)
 
-### 백엔드
+### Backend
 
 ```powershell
 cd D:\project\langflower\backend
@@ -17,7 +19,7 @@ py -m pip install -r requirements.txt
 py -m uvicorn app.main:app --port 8003
 ```
 
-### 프론트엔드
+### Frontend
 
 ```powershell
 cd D:\project\langflower\frontend
@@ -26,27 +28,36 @@ $env:NEXT_PUBLIC_API_URL="http://localhost:8003/api/v1"
 npm run dev:fresh
 ```
 
-## 3. 초기 계정 시드 (개발용)
+### Optional helper scripts
+
+```powershell
+cd D:\project\langflower
+.\start_backend.bat
+.\run_servers.bat
+.\start_langflow.ps1
+```
+
+## 3. Seed Test Accounts (Dev only)
 
 ```powershell
 cd D:\project\langflower\backend
 py seed.py
 ```
 
-생성 계정:
+Default users:
 
 - `admin@langflow.ai` / `admin123`
 - `editor@langflow.ai` / `editor123`
 - `viewer@langflow.ai` / `viewer123`
 
-## 4. Docker 일괄 실행
+## 4. Docker Run
 
 ```powershell
 cd D:\project\langflower
 docker compose up --build
 ```
 
-기본 포트:
+Default ports:
 
 - frontend: `3000`
 - backend: `8000`
@@ -54,25 +65,25 @@ docker compose up --build
 - postgres: `5432`
 - redis: `6379`
 
-## 5. 최초 확인 체크리스트
+## 5. Verify Startup
 
-1. `http://localhost:8003/health` 응답 확인
-2. `http://localhost:8003/docs` Swagger 접근 확인
-3. `http://localhost:3000` 접속 및 로그인 확인
-4. `/system/health`에서 database/langflow 상태 확인
+1. `http://localhost:8003/health`
+2. `http://localhost:8003/docs`
+3. `http://localhost:3000`
+4. `http://localhost:7860/health`
 
-## 6. 환경변수 최소 세트
+## 6. Minimal Env Setup
 
-### `backend/.env`
+### backend/.env
 
 ```env
-SECRET_KEY=replace-me
+SECRET_KEY=replace-with-a-strong-random-value
 DATABASE_URL=sqlite+aiosqlite:///./langflow_mgmt.db
 LANGFLOW_API_URL=http://localhost:7860
 REDIS_URL=redis://localhost:6379/0
 ```
 
-### `frontend/.env.local`
+### frontend/.env.local
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8003/api/v1

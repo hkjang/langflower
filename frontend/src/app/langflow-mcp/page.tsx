@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { Check, ExternalLink, RefreshCw, Server, Trash2, Wrench } from 'lucide-react'
 import { langflowMcpApi, projectsApi } from '@/lib/api'
 
@@ -229,14 +230,19 @@ export default function LangflowMcpPage() {
           <h1 className="text-3xl font-bold">Langflow MCP Manager</h1>
           <p className="mt-1 text-muted-foreground">Manage MCP servers and install/configure them per project.</p>
         </div>
-        <button
-          onClick={() => void loadAll(true)}
-          disabled={loading || refreshing}
-          className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <Link href="/langflow-mcp-bulk" className="rounded-lg border px-4 py-2 text-sm hover:bg-muted">
+            Open MCP Bulk Ops
+          </Link>
+          <button
+            onClick={() => void loadAll(true)}
+            disabled={loading || refreshing}
+            className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{String(error)}</div> : null}
