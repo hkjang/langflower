@@ -345,6 +345,9 @@ export default function LangflowControlPage() {
           <Link href="/langflow-mcp" className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted">
             Open MCP Manager
           </Link>
+          <Link href="/langflow-mcp-lab" className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted">
+            Open MCP Lab
+          </Link>
           <button
             onClick={() => void loadDocsStatus()}
             disabled={statusLoading}

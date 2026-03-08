@@ -45,6 +45,26 @@ export default function LangflowMcpPage() {
 
   const [settingsText, setSettingsText] = useState('{\n  "settings": []\n}')
   const [lastResult, setLastResult] = useState<any>(null)
+  const serverPresets = useMemo(
+    () => [
+      {
+        label: 'filesystem',
+        name: 'filesystem',
+        config: '{\n  "command": "npx",\n  "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/project/langflower"]\n}',
+      },
+      {
+        label: 'fetch',
+        name: 'fetch',
+        config: '{\n  "command": "uvx",\n  "args": ["mcp-server-fetch"]\n}',
+      },
+      {
+        label: 'github',
+        name: 'github',
+        config: '{\n  "command": "npx",\n  "args": ["-y", "@modelcontextprotocol/server-github"],\n  "env": {\n    "GITHUB_PERSONAL_ACCESS_TOKEN": "<token>"\n  }\n}',
+      },
+    ],
+    [],
+  )
 
   const loadAll = async (showRefresh = false) => {
     if (showRefresh) {
@@ -256,9 +276,9 @@ export default function LangflowMcpPage() {
                 <Server className="h-5 w-5" />
                 <h2 className="text-lg font-semibold">Server Registry</h2>
               </div>
-              <div className="rounded-lg border bg-muted/30 p-3">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Known server names</p>
-                <div className="flex flex-wrap gap-2">
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Known server names</p>
+              <div className="flex flex-wrap gap-2">
                   {serverNames.length === 0 ? (
                     <span className="text-xs text-muted-foreground">No server names discovered</span>
                   ) : (
@@ -272,6 +292,23 @@ export default function LangflowMcpPage() {
                       </button>
                     ))
                   )}
+                </div>
+              </div>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Quick presets</p>
+                <div className="flex flex-wrap gap-2">
+                  {serverPresets.map((preset) => (
+                    <button
+                      key={preset.label}
+                      onClick={() => {
+                        setServerName(preset.name)
+                        setServerConfigText(preset.config)
+                      }}
+                      className="rounded-full border px-2.5 py-1 text-xs hover:bg-white"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
                 </div>
               </div>
               <input

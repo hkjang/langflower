@@ -75,6 +75,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/langflow-control', label: 'Control Center', roles: ['owner', 'admin', 'editor', 'viewer'] },
       { href: '/langflow-mcp', label: 'MCP Manager', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/langflow-mcp-lab', label: 'MCP Lab', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/langflow-mcp-insights', label: 'MCP Insights', roles: ['owner', 'admin', 'editor', 'viewer'] },
       { href: '/langflow-erd', label: 'ERD', roles: ['owner', 'admin', 'editor', 'viewer'] },
       { href: '/langflow-activity', label: 'Activity', roles: ['owner', 'admin', 'editor', 'viewer'] },
       { href: '/langflow-api-docs', label: 'API Docs', roles: ['owner', 'admin', 'editor', 'viewer'] },
