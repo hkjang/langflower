@@ -6,6 +6,7 @@ It combines a `FastAPI` backend and a `Next.js` frontend to manage users, roles,
 ## Docs
 
 - [Docs Index](./docs/README.md)
+- [한국어 문서](./docs/ko/README.md)
 - [Quickstart](./docs/01-quickstart.md)
 - [Architecture](./docs/02-architecture.md)
 - [Backend API Guide](./docs/03-backend-api-guide.md)
@@ -67,4 +68,3 @@ docker compose up --build
 - Backend API: `http://localhost:8003` (local scripts)
 - Swagger: `http://localhost:8003/docs`
 - Langflow: `http://localhost:7860`
-

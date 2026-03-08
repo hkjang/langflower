@@ -1,5 +1,9 @@
 # Documentation Index
 
+## Korean Docs
+
+- [한국어 문서 인덱스](./ko/README.md)
+
 ## Core Guides
 
 1. [Quickstart](./01-quickstart.md)
@@ -16,4 +20,3 @@
 9. [Role-based SOP](./04-role-based-sop.md)
 10. [Support Runbook](./05-support-runbook.md)
 11. [FAQ](./06-faq.md)
-
