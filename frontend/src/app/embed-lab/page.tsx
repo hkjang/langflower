@@ -81,6 +81,7 @@ export default function EmbedLabPage() {
   const [scriptError, setScriptError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [renderNonce, setRenderNonce] = useState(0)
+  const [viewport, setViewport] = useState({ width: 1200, height: 900 })
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY)
@@ -136,10 +137,33 @@ export default function EmbedLabPage() {
     }
   }, [config.scriptUrl])
 
+  useEffect(() => {
+    const syncViewport = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      })
+    }
+
+    syncViewport()
+    window.addEventListener('resize', syncViewport)
+    return () => window.removeEventListener('resize', syncViewport)
+  }, [])
+
+  const computedWidth = useMemo(() => {
+    const available = Math.max(280, viewport.width - 24)
+    return Math.max(280, Math.min(420, available))
+  }, [viewport.width])
+
+  const computedHeight = useMemo(() => {
+    const available = Math.max(360, viewport.height - 96)
+    return Math.max(360, Math.min(640, available))
+  }, [viewport.height])
+
   const embedCode = useMemo(
     () =>
-      `<script src="${config.scriptUrl}"></script>\n\n<langflow-chat\n  window_title="${config.windowTitle}"\n  flow_id="${config.flowId}"\n  host_url="${config.hostUrl}">\n</langflow-chat>`,
-    [config],
+      `<script src="${config.scriptUrl}"></script>\n\n<langflow-chat\n  window_title="${config.windowTitle}"\n  flow_id="${config.flowId}"\n  host_url="${config.hostUrl}"\n  width="${computedWidth}"\n  height="${computedHeight}"\n  chat_position="bottom-right">\n</langflow-chat>`,
+    [config, computedHeight, computedWidth],
   )
 
   const embedKey = useMemo(
@@ -272,6 +296,9 @@ export default function EmbedLabPage() {
                     window_title: config.windowTitle,
                     flow_id: config.flowId,
                     host_url: config.hostUrl,
+                    width: computedWidth,
+                    height: computedHeight,
+                    chat_position: 'bottom-right',
                   }))()}
               </div>
             ) : (

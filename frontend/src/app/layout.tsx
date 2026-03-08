@@ -10,15 +10,9 @@ import {
   CheckSquare,
   ChevronDown,
   Database,
-  FileText,
-  FlaskConical,
   FolderKanban,
-  GitBranch,
-  History,
-  Key,
   LogOut,
   Menu,
-  Rocket,
   Settings,
   User,
   Users,
@@ -33,25 +27,64 @@ type UserRole = 'owner' | 'admin' | 'editor' | 'viewer' | 'support' | 'auditor'
 interface NavItem {
   href: string
   label: string
-  icon: any
   roles: UserRole[]
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Dashboard', icon: BarChart3, roles: ['owner', 'admin', 'editor', 'viewer', 'support', 'auditor'] },
-  { href: '/projects', label: 'Projects', icon: FolderKanban, roles: ['owner', 'admin', 'editor', 'viewer'] },
-  { href: '/flows', label: 'Flows', icon: GitBranch, roles: ['owner', 'admin', 'editor', 'viewer'] },
-  { href: '/deployments', label: 'Deployments', icon: Rocket, roles: ['owner', 'admin', 'editor', 'viewer'] },
-  { href: '/tests', label: 'Tests', icon: FlaskConical, roles: ['owner', 'admin', 'editor'] },
-  { href: '/embed-lab', label: 'Embed Lab', icon: FlaskConical, roles: ['owner', 'admin', 'editor', 'viewer'] },
-  { href: '/cost', label: 'Cost', icon: BarChart3, roles: ['owner', 'admin', 'viewer'] },
-  { href: '/approvals', label: 'Approvals', icon: CheckSquare, roles: ['owner', 'admin', 'editor'] },
-  { href: '/sessions', label: 'Sessions', icon: History, roles: ['owner', 'admin', 'editor', 'viewer'] },
-  { href: '/api-keys', label: 'API Keys', icon: Key, roles: ['owner', 'admin', 'editor'] },
-  { href: '/audit-logs', label: 'Audit Logs', icon: FileText, roles: ['owner', 'admin', 'auditor'] },
-  { href: '/admin/users', label: 'Users', icon: Users, roles: ['owner', 'admin'] },
-  { href: '/langflow-erd', label: 'Langflow ERD', icon: Database, roles: ['owner', 'admin', 'editor', 'viewer'] },
-  { href: '/settings', label: 'Settings', icon: Settings, roles: ['owner', 'admin', 'editor', 'viewer', 'support', 'auditor'] },
+interface NavGroup {
+  id: string
+  label: string
+  icon: any
+  items: NavItem[]
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    icon: BarChart3,
+    items: [{ href: '/', label: 'Dashboard', roles: ['owner', 'admin', 'editor', 'viewer', 'support', 'auditor'] }],
+  },
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    icon: FolderKanban,
+    items: [
+      { href: '/projects', label: 'Projects', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/flows', label: 'Flows', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/deployments', label: 'Deployments', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/tests', label: 'Tests', roles: ['owner', 'admin', 'editor'] },
+      { href: '/embed-lab', label: 'Embed Lab', roles: ['owner', 'admin', 'editor', 'viewer'] },
+    ],
+  },
+  {
+    id: 'operations',
+    label: 'Operations',
+    icon: CheckSquare,
+    items: [
+      { href: '/approvals', label: 'Approvals', roles: ['owner', 'admin', 'editor'] },
+      { href: '/sessions', label: 'Sessions', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/cost', label: 'Cost', roles: ['owner', 'admin', 'viewer'] },
+      { href: '/api-keys', label: 'API Keys', roles: ['owner', 'admin', 'editor'] },
+      { href: '/audit-logs', label: 'Audit Logs', roles: ['owner', 'admin', 'auditor'] },
+    ],
+  },
+  {
+    id: 'langflow',
+    label: 'Langflow',
+    icon: Database,
+    items: [
+      { href: '/langflow-control', label: 'Control Center', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/langflow-erd', label: 'ERD', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/langflow-activity', label: 'Activity', roles: ['owner', 'admin', 'editor', 'viewer'] },
+      { href: '/langflow-api-docs', label: 'API Docs', roles: ['owner', 'admin', 'editor', 'viewer'] },
+    ],
+  },
+  {
+    id: 'admin',
+    label: 'Admin',
+    icon: Users,
+    items: [{ href: '/admin/users', label: 'Users', roles: ['owner', 'admin'] }],
+  },
 ]
 
 export default function RootLayout({
@@ -65,9 +98,14 @@ export default function RootLayout({
   const [loading, setLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     void checkAuth()
+  }, [])
+
+  useEffect(() => {
+    setMounted(true)
   }, [])
 
   useEffect(() => {
@@ -98,7 +136,12 @@ export default function RootLayout({
   }
 
   const userRole: UserRole = user?.role || 'viewer'
-  const navItems = ALL_NAV_ITEMS.filter((item) => item.roles.includes(userRole))
+  const canHighlightActivePath = mounted && Boolean(pathname)
+  const navGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.roles.includes(userRole)),
+  })).filter((group) => group.items.length > 0)
+  const activeGroup = navGroups.find((group) => canHighlightActivePath && group.items.some((item) => pathname === item.href || pathname?.startsWith(item.href + '/'))) ?? navGroups[0]
   const isPublicPage = pathname === '/login' || pathname === '/register'
 
   if (loading) {
@@ -151,18 +194,21 @@ export default function RootLayout({
                 </Link>
 
                 <nav className="hidden items-center gap-1 md:flex">
-                  {navItems.map((item) => {
-                    const isActive = pathname === item.href || pathname?.startsWith(item.href + '/')
+                  {navGroups.map((group) => {
+                    const firstItem = group.items[0]
+                    if (!firstItem) return null
+                    const isGroupActive = activeGroup?.id === group.id
+                    const GroupIcon = group.icon
                     return (
                       <Link
-                        key={item.href}
-                        href={item.href}
+                        key={group.id}
+                        href={firstItem.href}
                         className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                          isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          isGroupActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                         }`}
                       >
-                        <item.icon className="h-4 w-4" />
-                        {item.label}
+                        <GroupIcon className="h-4 w-4" />
+                        {group.label}
                       </Link>
                     )
                   })}
@@ -219,20 +265,30 @@ export default function RootLayout({
             {mobileMenuOpen && (
               <div className="border-t md:hidden">
                 <nav className="container mx-auto space-y-1 px-4 py-4">
-                  {navItems.map((item) => {
-                    const isActive = pathname === item.href || pathname?.startsWith(item.href + '/')
+                  {navGroups.map((group) => {
+                    const GroupIcon = group.icon
                     return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-                          isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`}
-                      >
-                        <item.icon className="h-5 w-5" />
-                        {item.label}
-                      </Link>
+                      <div key={group.id} className="space-y-1">
+                        <div className="flex items-center gap-2 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          <GroupIcon className="h-4 w-4" />
+                          {group.label}
+                        </div>
+                        {group.items.map((item) => {
+                          const isActive = canHighlightActivePath && (pathname === item.href || pathname?.startsWith(item.href + '/'))
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={`ml-3 flex items-center rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+                                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                              }`}
+                            >
+                              {item.label}
+                            </Link>
+                          )
+                        })}
+                      </div>
                     )
                   })}
                   <hr className="my-2" />
@@ -248,7 +304,30 @@ export default function RootLayout({
             )}
           </header>
 
-          <main className="container mx-auto max-w-7xl px-4 py-6 md:py-8">{children}</main>
+          <div className="mx-auto w-full px-4 py-6 md:px-6 md:py-8">
+            <div className="md:flex md:gap-6">
+              <aside className="hidden md:block md:w-64 md:shrink-0">
+                <div className="sticky top-24 space-y-2 rounded-lg border bg-white p-3">
+                  <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{activeGroup?.label || 'Menu'}</div>
+                  {activeGroup?.items.map((item) => {
+                    const isActive = canHighlightActivePath && (pathname === item.href || pathname?.startsWith(item.href + '/'))
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                          isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </aside>
+              <main className="min-w-0 flex-1">{children}</main>
+            </div>
+          </div>
         </div>
       </body>
     </html>
