@@ -277,3 +277,199 @@ async def update_project_mcp_settings(
         path=f"/api/v1/mcp/project/{project_id}",
         body=payload,
     )
+
+
+@router.post("/mcp/projects/bulk-install")
+async def bulk_install_project_mcp_server(
+    payload: dict = Body(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    project_ids = payload.get("project_ids")
+    client = str(payload.get("client") or "").strip()
+    transport = payload.get("transport")
+
+    if not isinstance(project_ids, list) or len(project_ids) == 0:
+        raise HTTPException(status_code=400, detail="project_ids must be a non-empty array")
+    if not client:
+        raise HTTPException(status_code=400, detail="client is required")
+    if transport is not None and transport not in {"sse", "streamablehttp"}:
+        raise HTTPException(status_code=400, detail="transport must be one of: sse, streamablehttp")
+
+    results = []
+    succeeded = 0
+    failed = 0
+    base_url = await _resolve_langflow_api_base_url(db, current_user.organization_id)
+
+    for pid_raw in project_ids:
+        project_id = str(pid_raw or "").strip()
+        if not project_id:
+            failed += 1
+            results.append({"project_id": pid_raw, "ok": False, "status_code": 400, "error": "invalid project_id"})
+            continue
+
+        try:
+            response = await _request_langflow(
+                base_url=base_url,
+                method="POST",
+                path=f"/api/v1/mcp/project/{project_id}/install",
+                body={"client": client, "transport": transport} if transport else {"client": client},
+            )
+            parsed = _parse_response(response)
+            if parsed["ok"]:
+                succeeded += 1
+            else:
+                failed += 1
+            results.append(
+                {
+                    "project_id": project_id,
+                    "ok": parsed["ok"],
+                    "status_code": parsed["status_code"],
+                    "response": parsed["json"] if parsed["json"] is not None else parsed["text"],
+                }
+            )
+        except Exception as exc:
+            failed += 1
+            results.append({"project_id": project_id, "ok": False, "status_code": 502, "error": str(exc)})
+
+    return {
+        "request": {
+            "project_ids": project_ids,
+            "client": client,
+            "transport": transport,
+        },
+        "summary": {
+            "total": len(project_ids),
+            "succeeded": succeeded,
+            "failed": failed,
+        },
+        "results": results,
+        "processed_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@router.post("/mcp/projects/bulk-settings")
+async def bulk_update_project_mcp_settings(
+    payload: dict = Body(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    project_ids = payload.get("project_ids")
+    settings = payload.get("settings")
+    auth_settings = payload.get("auth_settings")
+
+    if not isinstance(project_ids, list) or len(project_ids) == 0:
+        raise HTTPException(status_code=400, detail="project_ids must be a non-empty array")
+    if not isinstance(settings, list):
+        raise HTTPException(status_code=400, detail="settings must be an array")
+
+    request_body = {"settings": settings}
+    if auth_settings is not None:
+        request_body["auth_settings"] = auth_settings
+
+    results = []
+    succeeded = 0
+    failed = 0
+    base_url = await _resolve_langflow_api_base_url(db, current_user.organization_id)
+
+    for pid_raw in project_ids:
+        project_id = str(pid_raw or "").strip()
+        if not project_id:
+            failed += 1
+            results.append({"project_id": pid_raw, "ok": False, "status_code": 400, "error": "invalid project_id"})
+            continue
+
+        try:
+            response = await _request_langflow(
+                base_url=base_url,
+                method="PATCH",
+                path=f"/api/v1/mcp/project/{project_id}",
+                body=request_body,
+            )
+            parsed = _parse_response(response)
+            if parsed["ok"]:
+                succeeded += 1
+            else:
+                failed += 1
+            results.append(
+                {
+                    "project_id": project_id,
+                    "ok": parsed["ok"],
+                    "status_code": parsed["status_code"],
+                    "response": parsed["json"] if parsed["json"] is not None else parsed["text"],
+                }
+            )
+        except Exception as exc:
+            failed += 1
+            results.append({"project_id": project_id, "ok": False, "status_code": 502, "error": str(exc)})
+
+    return {
+        "request": {
+            "project_ids": project_ids,
+            "settings_count": len(settings),
+            "has_auth_settings": auth_settings is not None,
+        },
+        "summary": {
+            "total": len(project_ids),
+            "succeeded": succeeded,
+            "failed": failed,
+        },
+        "results": results,
+        "processed_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@router.post("/mcp/servers/bulk-delete")
+async def bulk_delete_mcp_servers(
+    payload: dict = Body(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    server_names = payload.get("server_names")
+    if not isinstance(server_names, list) or len(server_names) == 0:
+        raise HTTPException(status_code=400, detail="server_names must be a non-empty array")
+
+    results = []
+    succeeded = 0
+    failed = 0
+    base_url = await _resolve_langflow_api_base_url(db, current_user.organization_id)
+
+    for name_raw in server_names:
+        server_name = str(name_raw or "").strip()
+        if not server_name:
+            failed += 1
+            results.append({"server_name": name_raw, "ok": False, "status_code": 400, "error": "invalid server_name"})
+            continue
+        try:
+            response = await _request_langflow(
+                base_url=base_url,
+                method="DELETE",
+                path=f"/api/v2/mcp/servers/{server_name}",
+            )
+            parsed = _parse_response(response)
+            if parsed["ok"]:
+                succeeded += 1
+            else:
+                failed += 1
+            results.append(
+                {
+                    "server_name": server_name,
+                    "ok": parsed["ok"],
+                    "status_code": parsed["status_code"],
+                    "response": parsed["json"] if parsed["json"] is not None else parsed["text"],
+                }
+            )
+        except Exception as exc:
+            failed += 1
+            results.append({"server_name": server_name, "ok": False, "status_code": 502, "error": str(exc)})
+
+    return {
+        "request": {"server_names": server_names},
+        "summary": {
+            "total": len(server_names),
+            "succeeded": succeeded,
+            "failed": failed,
+        },
+        "results": results,
+        "processed_at": datetime.now(timezone.utc).isoformat(),
+    }
